@@ -1,24 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <title>Socket.IO Chat</title>
+    <meta charset="UTF-8">
+    <title>Чат с историей сообщений</title>
     <style>
         #chat-window { display: none; }
-        #messages { list-style-type: none; height: 300px; overflow-y: scroll; border: 1px solid #ccc; }
+        #messages { list-style-type: none; height: 300px; overflow-y: scroll; border: 1px solid #ccc; padding: 10px; }
+        .history-msg { color: #777; font-style: italic; } /* Стили для старых сообщений из истории */
     </style>
 </head>
 <body>
-    <!-- Форма авторизации -->
     <div id="auth">
         <input id="username-input" placeholder="Введите имя..." />
         <button onclick="joinChat()">Войти</button>
     </div>
 
-    <!-- Окно чата -->
     <div id="chat-window">
         <ul id="messages"></ul>
         <form id="form" action="">
-            <input id="input" autocomplete="off" /><button>Отправить</button>
+            <input id="input" autocomplete="off" placeholder="Сообщение..." />
+            <button>Отправить</button>
         </form>
     </div>
 
@@ -27,9 +28,10 @@
         const socket = io();
         const authDiv = document.getElementById('auth');
         const chatDiv = document.getElementById('chat-window');
+        const messagesList = document.getElementById('messages');
 
         function joinChat() {
-            const name = document.getElementById('username-input').value;
+            const name = document.getElementById('username-input').value.trim();
             if (name) {
                 socket.emit('set username', name);
                 authDiv.style.display = 'none';
@@ -40,23 +42,35 @@
         document.getElementById('form').onsubmit = (e) => {
             e.preventDefault();
             const input = document.getElementById('input');
-            if (input.value) {
+            if (input.value.trim()) {
                 socket.emit('chat message', input.value);
                 input.value = '';
             }
         };
 
+        socket.on('load history', (history) => {
+            history.forEach((data) => {
+                const item = document.createElement('li');
+                item.className = 'history-msg';
+                item.textContent = `${data.username}: ${data.text}`;
+                messagesList.appendChild(item);
+            });
+            messagesList.scrollTop = messagesList.scrollHeight;
+        });
+
         socket.on('chat message', (data) => {
             const item = document.createElement('li');
             item.textContent = `${data.username}: ${data.text}`;
-            document.getElementById('messages').appendChild(item);
+            messagesList.appendChild(item);
+            messagesList.scrollTop = messagesList.scrollHeight;
         });
 
         socket.on('user joined', (data) => {
             const item = document.createElement('li');
             item.style.color = 'green';
             item.textContent = `${data.username} присоединился к чату`;
-            document.getElementById('messages').appendChild(item);
+            messagesList.appendChild(item);
+            messagesList.scrollTop = messagesList.scrollHeight;
         });
     </script>
 </body>

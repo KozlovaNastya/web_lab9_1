@@ -13,6 +13,10 @@ const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
 
+// === НАСТРОЙКА ИСТОРИИ СООБЩЕНИЙ ===
+const messageHistory = []; // Массив для хранения истории в RAM
+const MAX_HISTORY = 10;    // Лимит сообщений (N из задания)
+
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
@@ -39,27 +43,37 @@ app.post('/items', rest.createItem);
 app.put('/items/:id', rest.updateItem);
 app.delete('/items/:id', rest.deleteItem);
 
+
+// === РАБОТА С WEBSOCKET ===
 io.on('connection', (socket) => {
     console.log('Новое подключение');
 
     socket.on('set username', (username) => {
         socket.username = username;
-        io.emit('chat message', { 
-            username: 'System', 
-            text: `${username} присоединился к чату` 
-        });
+
+        socket.emit('load history', messageHistory);
+
+        socket.broadcast.emit('user joined', { username: username });
     });
 
     socket.on('chat message', (msg) => {
-        io.emit('chat message', {
+        const messageData = {
             username: socket.username || 'Аноним',
             text: msg
-        });
+        };
+
+        messageHistory.push(messageData);
+
+        if (messageHistory.length > MAX_HISTORY) {
+            messageHistory.shift();
+        }
+
+        io.emit('chat message', messageData);
     });
 
     socket.on('disconnect', () => {
         if (socket.username) {
-            io.emit('chat message', { 
+            socket.broadcast.emit('chat message', { 
                 username: 'System', 
                 text: `${socket.username} покинул чат` 
             });
